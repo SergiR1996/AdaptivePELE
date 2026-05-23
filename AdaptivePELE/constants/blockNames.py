@@ -202,6 +202,9 @@ class SimulationParams:
     ligandsToRestrict = "ligandsToRestrict"
     implicitSolvent = "implicitSolvent"
     implicitSolventModels = ("HCT", "OBC1", "OBC2", "GBn", "GBn2")
+    hydrogenMassRepartitioning = "hydrogenMassRepartitioning"
+    cudaPrecision = "cudaPrecision"
+    cudaPrecisionValues = ("mixed", "single", "double")
 
 
 class ExitConditionType:

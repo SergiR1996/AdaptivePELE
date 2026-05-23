@@ -212,7 +212,9 @@ class SimulationParams:
         "constraints": "list",
         "boxType": "basestring",
         "postprocessing": "bool",
-        "cylinderBases": "list"
+        "cylinderBases": "list",
+        "hydrogenMassRepartitioning": "bool",
+        "cudaPrecision": "basestring"
     }
     exitCondition = {
         "types": {

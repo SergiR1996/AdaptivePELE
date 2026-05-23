@@ -121,6 +121,8 @@ class SimulationParameters:
         self.cylinderBases = None
         self.postprocessing = False
         self.implicitSolvent = None
+        self.hydrogenMassRepartitioning = False
+        self.cudaPrecision = "mixed"
 
 
 class SimulationRunner:
@@ -1086,7 +1088,9 @@ class MDSimulation(SimulationRunner):
             prmtop = os.path.join(workingdirectory, outputPathConstants.topologies, "system_%d.prmtop" % i)
             inpcrd = os.path.join(workingdirectory, equilibrationOutput, "system_%d.inpcrd" % i)
             finalPDB = os.path.join(workingdirectory, equilibrationOutput, "system_%d.pdb" % i)
-            Tleapdict["FORCEFIELD"] = constants.AmberTemplates.forcefields[self.parameters.forcefield]
+            ff_parts = self.parameters.forcefield.split("+")
+            Tleapdict["FORCEFIELD"] = constants.AmberTemplates.forcefields[ff_parts[0]]
+            Tleapdict["DNA_FORCEFIELD"] = constants.AmberTemplates.dnaForcefield["DNA"] if "DNA" in ff_parts else ""
             Tleapdict["COMPLEX"] = structure
             Tleapdict["PRMTOP"] = prmtop
             Tleapdict["INPCRD"] = inpcrd
@@ -1642,6 +1646,11 @@ class RunnerBuilder:
             params.ligandCharge = paramsBlock.get(blockNames.SimulationParams.ligandCharge)
             params.waterBoxSize = paramsBlock.get(blockNames.SimulationParams.waterBoxSize, 8)
             params.forcefield = paramsBlock.get(blockNames.SimulationParams.forcefield, "ff14SB")
+            _base_ff = params.forcefield.split("+")[0]
+            if _base_ff not in constants.AmberTemplates.forcefields:
+                raise utilities.ImproperParameterValueException(
+                    "Unknown forcefield '%s'. Supported values are: %s" % (
+                        _base_ff, ", ".join(constants.AmberTemplates.forcefields.keys())))
             params.nonBondedCutoff = paramsBlock.get(blockNames.SimulationParams.nonBondedCutoff, 8)
             params.Temperature = paramsBlock.get(blockNames.SimulationParams.Temperature, 300)
             params.runningPlatform = paramsBlock.get(blockNames.SimulationParams.runningPlatform, "CPU")
@@ -1675,6 +1684,12 @@ class RunnerBuilder:
                 if params.boxCenter is not None or params.cylinderBases is not None:
                     raise utilities.ImproperParameterValueException(
                         "Implicit solvent is not compatible with box restraints (boxCenter/cylinderBases).")
+            params.hydrogenMassRepartitioning = paramsBlock.get(blockNames.SimulationParams.hydrogenMassRepartitioning, False)
+            params.cudaPrecision = paramsBlock.get(blockNames.SimulationParams.cudaPrecision, "mixed")
+            if params.cudaPrecision not in blockNames.SimulationParams.cudaPrecisionValues:
+                raise utilities.ImproperParameterValueException(
+                    "Unknown CUDA precision '%s'. Supported values are: %s" % (
+                        params.cudaPrecision, ", ".join(blockNames.SimulationParams.cudaPrecisionValues)))
             if params.ligandName is None and (params.boxCenter is not None or params.cylinderBases is not None):
                 raise utilities.ImproperParameterValueException("Ligand name is necessary to establish the box")
             if params.ligandsToRestrict is None and (params.boxCenter is not None or params.cylinderBases is not None):

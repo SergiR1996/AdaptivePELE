@@ -48,6 +48,29 @@ Improvements in MDSimulation workflow, particularly in the equilibration step.
     - It allows to run in both implicit and explicit solvents.
     - The implicit solvent models (``implicitSolvent``) are the following: ``HCT``, ``OBC1``, ``OBC2``, ``GBn``, and ``GBn2`` 
 
+**Hydrogen Mass Repartitioning (HMR)**
+
+- *Previous*:
+    - It did not allow to simulate with HMR.
+- *Current*:
+    - It allows to run with HMR.
+    - The flag (``hydrogenMassRepartitioning``) to run with HMR is a boolean, and if set to True, the mass of the hydrogens will be repartitioned to 4 amu, and the mass of the heavy atoms will be reduced accordingly.
+    - Once the (``hydrogenMassRepartitioning``) is set to true, the time step of the simulation will be automatically set to 4 fs.
+
+**CUDA Precision**
+
+- *Previous*:
+    - It only runs with the "mixed" precision in CUDA.
+- *Current*:
+    - It allows to run in all the available CUDA precisions: ``single``, ``double``, and ``mixed``. The precision can be set with the ``cudaPrecision`` parameter in the control file.
+
+**Implemented Force Fields**
+
+- *Previous*:
+    - It only runs with AMBER99SB (``ff99SB``) and AMBER14SB (``ff14SB``). 
+- *Current*:
+    - It allows to run the previous force fields, but also AMBER19SB (``ff19SB``) and run them with DNA (add ``+DNA`` after force field name. Example: ``ff99SB+DNA``) for protein-DNA complexes.
+
 **Covalent ligands**
 
 - *Previous*:
@@ -96,6 +119,16 @@ To control these behaviours using the control_file, we included the following si
     - ``implicitSolvent``: Implicit solvent model to use in the system (if not specified, it will use explicit solvent by default)
 
         - Default: None (type ``string``)
+
+- **hydrogenMassRepartitioning**
+    - ``hydrogenMassRepartitioning``: Flag to indicate if hydrogen mass repartitioning should be used
+
+        - Default: False (type ``bool``)
+
+- **cudaPrecision**
+    - ``cudaPrecision``: CUDA precision to use in the simulation (if not specified, it will use "mixed" precision by default)
+
+        - Default: "mixed" (type ``string``)
 
 - **Box type**
     - ``useCubicBox``: If True, the box will be cubic, if False, the box will be octahedral. *Note*: Octahedral box is still in development.

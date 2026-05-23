@@ -264,7 +264,7 @@ def runEquilibration(equilibrationFiles, reportName, parameters, worker):
     inpcrd = app.AmberInpcrdFile(inpcrd)
     PLATFORM = mm.Platform_getPlatformByName(str(parameters.runningPlatform))
     if parameters.runningPlatform == "CUDA":
-        platformProperties = {"Precision": "mixed", "DeviceIndex": getDeviceIndexStr(worker, parameters.devicesPerTrajectory, devicesPerReplica=parameters.maxDevicesPerReplica), "UseCpuPme": "false"}
+        platformProperties = {"Precision": parameters.cudaPrecision, "DeviceIndex": getDeviceIndexStr(worker, parameters.devicesPerTrajectory, devicesPerReplica=parameters.maxDevicesPerReplica), "UseCpuPme": "false"}
     else:
         platformProperties = {}
     if worker == 0:
@@ -329,15 +329,19 @@ def minimization(prmtop, inpcrd, PLATFORM, constraints, parameters, platformProp
         ligandNames = []
     else:
         ligandNames = parameters.ligandName
+    hmr_mass = 4 * unit.amu if parameters.hydrogenMassRepartitioning else None
     if parameters.implicitSolvent is not None:
         implicit_model = IMPLICIT_SOLVENT_MODELS[parameters.implicitSolvent]
         system = prmtop.createSystem(nonbondedMethod=app.NoCutoff,
                                      implicitSolvent=implicit_model,
-                                     constraints=app.HBonds)
+                                     constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
+                                     hydrogenMass=hmr_mass)
     else:
         system = prmtop.createSystem(nonbondedMethod=app.PME,
-                                     nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms, constraints=app.HBonds)
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds)
+                                     nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms,
+                                     constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
+                                     hydrogenMass=hmr_mass)
+    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
     if parameters.constraints is not None:
         # Add the specified constraints to the system
         addConstraints(system, prmtop.topology, parameters.constraints)
@@ -412,17 +416,20 @@ def NVTequilibration(topology, positions, PLATFORM, simulation_steps, constraint
     if temperature is None:
         temperature = parameters.Temperature
 
+    hmr_mass = 4 * unit.amu if parameters.hydrogenMassRepartitioning else None
     if parameters.implicitSolvent is not None:
         implicit_model = IMPLICIT_SOLVENT_MODELS[parameters.implicitSolvent]
         system = topology.createSystem(nonbondedMethod=app.NoCutoff,
                                        implicitSolvent=implicit_model,
-                                       constraints=app.HBonds)
+                                       constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
+                                       hydrogenMass=hmr_mass)
     else:
         system = topology.createSystem(nonbondedMethod=app.PME,
                                        nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms,
-                                       constraints=app.HBonds)
+                                       constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
+                                       hydrogenMass=hmr_mass)
     system.addForce(mm.AndersenThermostat(temperature * unit.kelvin, 1 / unit.picosecond))
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds)
+    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
     if parameters.constraints is not None:
         # Add the specified constraints to the system
         addConstraints(system, topology.topology, parameters.constraints)
@@ -567,17 +574,20 @@ def NPTequilibration(topology, positions, PLATFORM, simulation_steps, constraint
         ligandNames = []
     else:
         ligandNames = parameters.ligandName
+    hmr_mass = 4 * unit.amu if parameters.hydrogenMassRepartitioning else None
     if parameters.implicitSolvent is not None:
         implicit_model = IMPLICIT_SOLVENT_MODELS[parameters.implicitSolvent]
         system = topology.createSystem(nonbondedMethod=app.NoCutoff,
                                        implicitSolvent=implicit_model,
-                                       constraints=app.HBonds)
+                                       constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
+                                       hydrogenMass=hmr_mass)
     else:
         system = topology.createSystem(nonbondedMethod=app.PME,
                                        nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms,
-                                       constraints=app.HBonds)
+                                       constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
+                                       hydrogenMass=hmr_mass)
     system.addForce(mm.AndersenThermostat(parameters.Temperature * unit.kelvin, 1 / unit.picosecond))
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds)
+    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
     if parameters.implicitSolvent is None:
         system.addForce(mm.MonteCarloBarostat(1 * unit.bar, parameters.Temperature * unit.kelvin))
     if parameters.constraints is not None:
@@ -746,7 +756,7 @@ def runProductionSimulation(equilibrationFiles, workerNumber, outputDir, seed, p
     prmtop = app.AmberPrmtopFile(prmtop)
     PLATFORM = mm.Platform_getPlatformByName(str(parameters.runningPlatform))
     if parameters.runningPlatform == "CUDA":
-        platformProperties = {"Precision": "mixed", "DeviceIndex": getDeviceIndexStr(deviceIndex, parameters.devicesPerTrajectory, devicesPerReplica=parameters.maxDevicesPerReplica), "UseCpuPme": "false"}
+        platformProperties = {"Precision": parameters.cudaPrecision, "DeviceIndex": getDeviceIndexStr(deviceIndex, parameters.devicesPerTrajectory, devicesPerReplica=parameters.maxDevicesPerReplica), "UseCpuPme": "false"}
     else:
         platformProperties = {}
 
@@ -759,20 +769,23 @@ def runProductionSimulation(equilibrationFiles, workerNumber, outputDir, seed, p
         positions = min_sim.context.getState(getPositions=True).getPositions()
     else:
         positions = pdb.positions
+    hmr_mass = 4 * unit.amu if parameters.hydrogenMassRepartitioning else None
     if parameters.implicitSolvent is not None:
         implicit_model = IMPLICIT_SOLVENT_MODELS[parameters.implicitSolvent]
         system = prmtop.createSystem(nonbondedMethod=app.NoCutoff,
                                      implicitSolvent=implicit_model,
-                                     constraints=app.HBonds, removeCMMotion=True)
+                                     constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds, removeCMMotion=True,
+                                     hydrogenMass=hmr_mass)
     else:
         system = prmtop.createSystem(nonbondedMethod=app.PME,
                                      nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms,
-                                     constraints=app.HBonds, removeCMMotion=True)
+                                     constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds, removeCMMotion=True,
+                                     hydrogenMass=hmr_mass)
     if parameters.boxCenter or parameters.cylinderBases:
         addDummyAtomToSystem(system, prmtop.topology, positions, ligandNames, dummies, deviceIndex)
 
     system.addForce(mm.AndersenThermostat(parameters.Temperature * unit.kelvin, 1 / unit.picosecond))
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds)
+    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
     if parameters.implicitSolvent is None:
         system.addForce(mm.MonteCarloBarostat(1 * unit.bar, parameters.Temperature * unit.kelvin))
     if parameters.constraints is not None:

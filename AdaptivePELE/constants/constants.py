@@ -53,10 +53,12 @@ trajectoryBasename = "*traj*"
 
 
 class AmberTemplates:
-    forcefields = {"ff99SB": "oldff/leaprc.ff99SB", "ff14SB": "leaprc.protein.ff14SB"}
+    forcefields = {"ff99SB": "oldff/leaprc.ff99SB", "ff14SB": "leaprc.protein.ff14SB", "ff19SB": "leaprc.protein.ff19SB"}
+    dnaForcefield = {"DNA": "source leaprc.DNA.bsc1"}
     antechamberTemplate = "antechamber -i $LIGAND -fi pdb -o $OUTPUT -fo mol2 -c bcc -pf y -nc $CHARGE"
     parmchk2Template = "parmchk2 -i $MOL2 -f mol2 -o $OUTPUT"
     tleapTemplateVolume = "source $FORCEFIELD\n" \
+                          "$DNA_FORCEFIELD\n" \
                           "source leaprc.gaff\n" \
                           "source leaprc.water.tip3p\n" \
                           "$MODIFIED_RES " \
@@ -68,6 +70,7 @@ class AmberTemplates:
                           "$BOXTYPE COMPLX TIP3PBOX $BOXSIZE\n" \
                           "quit"
     tleapTemplate = "source $FORCEFIELD\n" \
+                    "$DNA_FORCEFIELD\n" \
                     "source leaprc.gaff\n" \
                     "source leaprc.water.tip3p\n" \
                     "$MODIFIED_RES " \
@@ -85,6 +88,7 @@ class AmberTemplates:
                     "savepdb COMPLX $SOLVATED_PDB\n" \
                     "quit"
     tleapTemplateImplicitSolvent = "source $FORCEFIELD\n" \
+                                   "$DNA_FORCEFIELD\n" \
                                    "source leaprc.gaff\n" \
                                    "source leaprc.water.tip3p\n" \
                                    "$MODIFIED_RES " \
