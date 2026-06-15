@@ -123,6 +123,8 @@ class SimulationParameters:
         self.implicitSolvent = None
         self.hydrogenMassRepartitioning = False
         self.cudaPrecision = "mixed"
+        self.skipNPTEquilibration = False
+        self.thermostat = "Andersen"
 
 
 class SimulationRunner:
@@ -1690,6 +1692,12 @@ class RunnerBuilder:
                 raise utilities.ImproperParameterValueException(
                     "Unknown CUDA precision '%s'. Supported values are: %s" % (
                         params.cudaPrecision, ", ".join(blockNames.SimulationParams.cudaPrecisionValues)))
+            params.skipNPTEquilibration = paramsBlock.get(blockNames.SimulationParams.skipNPTEquilibration, False)
+            params.thermostat = paramsBlock.get(blockNames.SimulationParams.thermostat, "Andersen")
+            if params.thermostat not in blockNames.SimulationParams.thermostatValues:
+                raise utilities.ImproperParameterValueException(
+                    "Unknown thermostat '%s'. Supported values are: %s" % (
+                        params.thermostat, ", ".join(blockNames.SimulationParams.thermostatValues)))
             if params.ligandName is None and (params.boxCenter is not None or params.cylinderBases is not None):
                 raise utilities.ImproperParameterValueException("Ligand name is necessary to establish the box")
             if params.ligandsToRestrict is None and (params.boxCenter is not None or params.cylinderBases is not None):

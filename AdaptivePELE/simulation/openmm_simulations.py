@@ -289,13 +289,18 @@ def runEquilibration(equilibrationFiles, reportName, parameters, worker):
     positions = state.getPositions()
     velocities = state.getVelocities()
 
-    if worker == 0:
-        utilities.print_unbuffered("Running %d steps of NPT equilibration with gradual constraint reduction" % parameters.equilibrationLengthNPT)
+    if parameters.skipNPTEquilibration:
+        if worker == 0:
+            utilities.print_unbuffered("Skipping NPT equilibration (skipNPTEquilibration=True)")
+        state = simulation.context.getState(getPositions=True)
+    else:
+        if worker == 0:
+            utilities.print_unbuffered("Running %d steps of NPT equilibration with gradual constraint reduction" % parameters.equilibrationLengthNPT)
+        # NPT Equilibration reducing constraints
+        initial_constraints = parameters.constraintsNVT
+        simulation = NPTequilibrationWithConstraintReduction(prmtop, positions, PLATFORM, parameters.equilibrationLengthNPT, initial_constraints, parameters, reportName, platformProperties, velocities=velocities, dummy=dummies)
+        state = simulation.context.getState(getPositions=True)
 
-    # NPT Equilibration reducing constraints
-    initial_constraints = parameters.constraintsNVT
-    simulation = NPTequilibrationWithConstraintReduction(prmtop, positions, PLATFORM, parameters.equilibrationLengthNPT, initial_constraints, parameters, reportName, platformProperties, velocities=velocities, dummy=dummies)
-    state = simulation.context.getState(getPositions=True)
     root, _ = os.path.splitext(reportName)
     outputPDB = "%s_NPT.pdb" % root
     with open(outputPDB, 'w') as fw:
@@ -428,8 +433,14 @@ def NVTequilibration(topology, positions, PLATFORM, simulation_steps, constraint
                                        nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms,
                                        constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
                                        hydrogenMass=hmr_mass)
-    system.addForce(mm.AndersenThermostat(temperature * unit.kelvin, 1 / unit.picosecond))
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
+    timestep_nvt = parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds
+    if parameters.thermostat == "Langevin":
+        integrator = mm.LangevinIntegrator(temperature * unit.kelvin, 1 / unit.picosecond, timestep_nvt)
+    elif parameters.thermostat == "LangevinMiddle":
+        integrator = mm.LangevinMiddleIntegrator(temperature * unit.kelvin, 1 / unit.picosecond, timestep_nvt)
+    else:
+        system.addForce(mm.AndersenThermostat(temperature * unit.kelvin, 1 / unit.picosecond))
+        integrator = mm.VerletIntegrator(timestep_nvt)
     if parameters.constraints is not None:
         # Add the specified constraints to the system
         addConstraints(system, topology.topology, parameters.constraints)
@@ -586,8 +597,14 @@ def NPTequilibration(topology, positions, PLATFORM, simulation_steps, constraint
                                        nonbondedCutoff=parameters.nonBondedCutoff * unit.angstroms,
                                        constraints=app.AllBonds if parameters.hydrogenMassRepartitioning else app.HBonds,
                                        hydrogenMass=hmr_mass)
-    system.addForce(mm.AndersenThermostat(parameters.Temperature * unit.kelvin, 1 / unit.picosecond))
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
+    timestep_npt = parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds
+    if parameters.thermostat == "Langevin":
+        integrator = mm.LangevinIntegrator(parameters.Temperature * unit.kelvin, 1 / unit.picosecond, timestep_npt)
+    elif parameters.thermostat == "LangevinMiddle":
+        integrator = mm.LangevinMiddleIntegrator(parameters.Temperature * unit.kelvin, 1 / unit.picosecond, timestep_npt)
+    else:
+        system.addForce(mm.AndersenThermostat(parameters.Temperature * unit.kelvin, 1 / unit.picosecond))
+        integrator = mm.VerletIntegrator(timestep_npt)
     if parameters.implicitSolvent is None:
         system.addForce(mm.MonteCarloBarostat(1 * unit.bar, parameters.Temperature * unit.kelvin))
     if parameters.constraints is not None:
@@ -784,8 +801,14 @@ def runProductionSimulation(equilibrationFiles, workerNumber, outputDir, seed, p
     if parameters.boxCenter or parameters.cylinderBases:
         addDummyAtomToSystem(system, prmtop.topology, positions, ligandNames, dummies, deviceIndex)
 
-    system.addForce(mm.AndersenThermostat(parameters.Temperature * unit.kelvin, 1 / unit.picosecond))
-    integrator = mm.VerletIntegrator(parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds)
+    timestep_prod = parameters.timeStep * unit.femtoseconds * 2 if parameters.hydrogenMassRepartitioning else parameters.timeStep * unit.femtoseconds
+    if parameters.thermostat == "Langevin":
+        integrator = mm.LangevinIntegrator(parameters.Temperature * unit.kelvin, 1 / unit.picosecond, timestep_prod)
+    elif parameters.thermostat == "LangevinMiddle":
+        integrator = mm.LangevinMiddleIntegrator(parameters.Temperature * unit.kelvin, 1 / unit.picosecond, timestep_prod)
+    else:
+        system.addForce(mm.AndersenThermostat(parameters.Temperature * unit.kelvin, 1 / unit.picosecond))
+        integrator = mm.VerletIntegrator(timestep_prod)
     if parameters.implicitSolvent is None:
         system.addForce(mm.MonteCarloBarostat(1 * unit.bar, parameters.Temperature * unit.kelvin))
     if parameters.constraints is not None:

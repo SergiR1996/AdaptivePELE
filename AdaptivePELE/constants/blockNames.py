@@ -205,6 +205,9 @@ class SimulationParams:
     hydrogenMassRepartitioning = "hydrogenMassRepartitioning"
     cudaPrecision = "cudaPrecision"
     cudaPrecisionValues = ("mixed", "single", "double")
+    skipNPTEquilibration = "skipNPTEquilibration"
+    thermostat = "thermostat"
+    thermostatValues = ("Andersen", "Langevin", "LangevinMiddle")
 
 
 class ExitConditionType:

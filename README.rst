@@ -26,6 +26,7 @@ Improvements in MDSimulation workflow, particularly in the equilibration step.
 - *Previous*:
     - It runs a constrained NPT simulation at the goal temperature of length ``equilibrationLengthNPT``. Constraints are reduced compared to NVT but keep constant along the whole equilibration.
 - *Current*:
+    - The NPT equilibration can be skipped by setting the following parameter ``skipNPTEquilibration`` to true.
     - It runs consecutive constrained NPT simulations to reduce the constraints of the system gradually.
     - In each simulation we reduce the constraints 0.5 kcal/(mol*A^2), this temperature_step is called ``constraintStepNPTEquilibration``
     - Each simulation has a length equal to ``equilibrationLengthNPT / n_NPT_constr_reductions`` where ``n_NPT_constr_reductions = 1 + initial_constraints / constraintStepNPTEquilibration``, where initial_constraints is set to ``constraintsNVT`` value.
@@ -70,6 +71,14 @@ Improvements in MDSimulation workflow, particularly in the equilibration step.
     - It only runs with AMBER99SB (``ff99SB``) and AMBER14SB (``ff14SB``). 
 - *Current*:
     - It allows to run the previous force fields, but also AMBER19SB (``ff19SB``) and run them with DNA (add ``+DNA`` after force field name. Example: ``ff99SB+DNA``) for protein-DNA complexes.
+
+**Thermostats**
+
+- *Previous*:
+    - It only runs Andersen Thermostat. 
+- *Current*:
+    - It allows to run with the following thermostats: ``Andersen``, ``Langevin``, and ``LangevinMiddle``
+
 
 **Covalent ligands**
 
@@ -129,6 +138,11 @@ To control these behaviours using the control_file, we included the following si
     - ``cudaPrecision``: CUDA precision to use in the simulation (if not specified, it will use "mixed" precision by default)
 
         - Default: "mixed" (type ``string``)
+
+- **thermostat**
+    - ``thermostat``: Thermostat model to use in the system (if not specified, it will use the Andersen thermostat by default)
+
+        - Default: None (type ``string``)
 
 - **Box type**
     - ``useCubicBox``: If True, the box will be cubic, if False, the box will be octahedral. *Note*: Octahedral box is still in development.

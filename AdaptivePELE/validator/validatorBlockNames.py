@@ -214,7 +214,9 @@ class SimulationParams:
         "postprocessing": "bool",
         "cylinderBases": "list",
         "hydrogenMassRepartitioning": "bool",
-        "cudaPrecision": "basestring"
+        "cudaPrecision": "basestring",
+        "skipNPTEquilibration": "bool",
+        "thermostat": "basestring"
     }
     exitCondition = {
         "types": {
