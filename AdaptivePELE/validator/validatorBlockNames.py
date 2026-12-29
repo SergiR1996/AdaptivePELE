@@ -216,7 +216,8 @@ class SimulationParams:
         "hydrogenMassRepartitioning": "bool",
         "cudaPrecision": "basestring",
         "skipNPTEquilibration": "bool",
-        "thermostat": "basestring"
+        "thermostat": "basestring",
+        "ligandTopologyFiles": "dict"
     }
     exitCondition = {
         "types": {

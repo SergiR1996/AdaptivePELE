@@ -70,7 +70,7 @@ Improvements in MDSimulation workflow, particularly in the equilibration step.
 - *Previous*:
     - It only runs with AMBER99SB (``ff99SB``) and AMBER14SB (``ff14SB``). 
 - *Current*:
-    - It allows to run the previous force fields, but also AMBER19SB (``ff19SB``) and run them with DNA (add ``+DNA`` after force field name. Example: ``ff99SB+DNA``) for protein-DNA complexes.
+    - It allows to run the previous force fields, but also AMBER19SB (``ff19SB``) and run them with DNA (add ``+DNA`` after force field name. Example: ``ff99SB+DNA``) for protein-DNA complexes. It has now also incorportated ``phosaa`` for each AMBER version.
 
 **Thermostats**
 
@@ -79,6 +79,14 @@ Improvements in MDSimulation workflow, particularly in the equilibration step.
 - *Current*:
     - It allows to run with the following thermostats: ``Andersen``, ``Langevin``, and ``LangevinMiddle``
 
+** Ligand Topologies**
+
+- *Previous*:
+    - It only allowed to simulate ligands with the topology files generated with the antechamber tool from AmberTools.
+- *Current*:
+    - It allows to simulate ligands with the topology files provided by the user. The user must provide a dictionary mapping the residue name of the ligand to its topology files (mol2 and frcmod) in the control file. The dictionary is called ``ligandTopologyFiles`` and it must be set as follows:
+
+    ``ligandTopologyFiles = {"LIG": {"mol2": "LIG.mol2", "frcmod": "LIG.frcmod"}}``
 
 **Covalent ligands**
 
@@ -143,6 +151,11 @@ To control these behaviours using the control_file, we included the following si
     - ``thermostat``: Thermostat model to use in the system (if not specified, it will use the Andersen thermostat by default)
 
         - Default: None (type ``string``)
+
+- **ligandTopologyFiles**
+    - ``ligandTopologyFiles``: Dictionary mapping ligand residue names to their respective topology files (mol2 and frcmod)
+
+        - Default: None (type ``dict``)
 
 - **Box type**
     - ``useCubicBox``: If True, the box will be cubic, if False, the box will be octahedral. *Note*: Octahedral box is still in development.

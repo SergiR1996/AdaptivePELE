@@ -208,6 +208,7 @@ class SimulationParams:
     skipNPTEquilibration = "skipNPTEquilibration"
     thermostat = "thermostat"
     thermostatValues = ("Andersen", "Langevin", "LangevinMiddle")
+    ligandTopologyFiles = "ligandTopologyFiles"
 
 
 class ExitConditionType:

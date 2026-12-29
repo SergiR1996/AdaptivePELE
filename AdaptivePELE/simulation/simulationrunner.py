@@ -125,6 +125,7 @@ class SimulationParameters:
         self.cudaPrecision = "mixed"
         self.skipNPTEquilibration = False
         self.thermostat = "Andersen"
+        self.ligandTopologyFiles = None
 
 
 class SimulationRunner:
@@ -1038,26 +1039,40 @@ class MDSimulation(SimulationRunner):
         os.chdir(outputPathConstants.tmpFolder)
         temporalFolder = os.getcwd()
         Tleapdict = {"LIGANDS": "", "DUM": ""}
-        if self.parameters.ligandCharge is not None and self.parameters.ligandName is not None:
-            for charge, resname in zip(self.parameters.ligandCharge, self.parameters.ligandName):
-                ligandPDB = self.extractLigand(initialStructures[0][1], resname, "", processManager.id)
-                ligandmol2 = "%s.mol2" % resname
-                ligandfrcmod = "%s.frcmod" % resname
-                antechamberDict = {"LIGAND": ligandPDB, "OUTPUT": ligandmol2, "CHARGE": charge}
-                parmchkDict = {"MOL2": ligandmol2, "OUTPUT": ligandfrcmod}
-                if processManager.isMaster() and not self.parameters.customparamspath and resname is not None:
-                    self.prepareLigand(antechamberDict, parmchkDict)
-                amber_file_path = ""
-                # Change the Mol2 and Frcmod path to the new user defined path
-                if self.parameters.customparamspath and resname is not None:
-                    if not os.path.exists(self.parameters.customparamspath):
-                        # As the working directory has changed, eval if the given path is a global or relative one.
-                        self.parameters.customparamspath = os.path.join(workingdirectory, self.parameters.customparamspath)
+        amber_file_path = ""
+        if self.parameters.ligandName is not None:
+            ligandCharges = self.parameters.ligandCharge if self.parameters.ligandCharge is not None else [None] * len(self.parameters.ligandName)
+            for charge, resname in zip(ligandCharges, self.parameters.ligandName):
+                if self.parameters.ligandTopologyFiles is not None and resname in self.parameters.ligandTopologyFiles:
+                    topology_files = self.parameters.ligandTopologyFiles[resname]
+                    ligandmol2 = topology_files["mol2"]
+                    ligandfrcmod = topology_files["frcmod"]
+                    if not os.path.isabs(ligandmol2):
+                        ligandmol2 = os.path.join(workingdirectory, ligandmol2)
+                    if not os.path.isabs(ligandfrcmod):
+                        ligandfrcmod = os.path.join(workingdirectory, ligandfrcmod)
+                    if not os.path.exists(ligandmol2):
+                        raise FileNotFoundError("Ligand mol2 file not found: %s" % ligandmol2)
+                    if not os.path.exists(ligandfrcmod):
+                        raise FileNotFoundError("Ligand frcmod file not found: %s" % ligandfrcmod)
+                else:
+                    ligandPDB = self.extractLigand(initialStructures[0][1], resname, "", processManager.id)
+                    ligandmol2 = "%s.mol2" % resname
+                    ligandfrcmod = "%s.frcmod" % resname
+                    antechamberDict = {"LIGAND": ligandPDB, "OUTPUT": ligandmol2, "CHARGE": charge}
+                    parmchkDict = {"MOL2": ligandmol2, "OUTPUT": ligandfrcmod}
+                    if processManager.isMaster() and not self.parameters.customparamspath and resname is not None:
+                        self.prepareLigand(antechamberDict, parmchkDict)
+                    # Change the Mol2 and Frcmod path to the new user defined path
+                    if self.parameters.customparamspath and resname is not None:
                         if not os.path.exists(self.parameters.customparamspath):
-                            raise FileNotFoundError("No custom parameters found in the given path")
-                    ligandmol2 = os.path.join(self.parameters.customparamspath, ligandmol2)
-                    ligandfrcmod = os.path.join(self.parameters.customparamspath, ligandfrcmod)
-                    amber_file_path = self.parameters.customparamspath
+                            # As the working directory has changed, eval if the given path is a global or relative one.
+                            self.parameters.customparamspath = os.path.join(workingdirectory, self.parameters.customparamspath)
+                            if not os.path.exists(self.parameters.customparamspath):
+                                raise FileNotFoundError("No custom parameters found in the given path")
+                        ligandmol2 = os.path.join(self.parameters.customparamspath, ligandmol2)
+                        ligandfrcmod = os.path.join(self.parameters.customparamspath, ligandfrcmod)
+                        amber_file_path = self.parameters.customparamspath
                 Tleapdict["LIGANDS"] += "{} = loadmol2 {}\nloadamberparams {}\n".format(resname, ligandmol2, ligandfrcmod)
         if self.parameters.boxCenter or self.parameters.cylinderBases:
             if self.parameters.boxType == blockNames.SimulationParams.sphere:
@@ -1092,6 +1107,7 @@ class MDSimulation(SimulationRunner):
             finalPDB = os.path.join(workingdirectory, equilibrationOutput, "system_%d.pdb" % i)
             ff_parts = self.parameters.forcefield.split("+")
             Tleapdict["FORCEFIELD"] = constants.AmberTemplates.forcefields[ff_parts[0]]
+            Tleapdict["PHOS_FORCEFIELD"] = constants.AmberTemplates.phos_forcefields[ff_parts[0]]
             Tleapdict["DNA_FORCEFIELD"] = constants.AmberTemplates.dnaForcefield["DNA"] if "DNA" in ff_parts else ""
             Tleapdict["COMPLEX"] = structure
             Tleapdict["PRMTOP"] = prmtop
@@ -1664,14 +1680,27 @@ class RunnerBuilder:
             params.customparamspath = paramsBlock.get(blockNames.SimulationParams.customparamspath)
             params.ligandsToRestrict = paramsBlock.get(blockNames.SimulationParams.ligandsToRestrict)
             params.ligandName = paramsBlock.get(blockNames.SimulationParams.ligandName)
-            if (params.ligandName is None and params.ligandCharge is not None) or (params.ligandName is not None and params.ligandCharge is None):
-                raise utilities.ImproperParameterValueException("Both the ligand names and charges are necessary")
             if isinstance(params.ligandName, basestring):
                 params.ligandName = [params.ligandName]
             if isinstance(params.ligandCharge, numbers.Real):
                 params.ligandCharge = [params.ligandCharge]
-            if params.ligandName is not None and params.ligandCharge is not None:
-                if len(params.ligandName) != len(params.ligandCharge):
+            params.ligandTopologyFiles = paramsBlock.get(blockNames.SimulationParams.ligandTopologyFiles)
+            if params.ligandTopologyFiles is not None:
+                if not isinstance(params.ligandTopologyFiles, dict):
+                    raise utilities.ImproperParameterValueException("ligandTopologyFiles must be a dictionary mapping residue names to {mol2, frcmod} file paths")
+                for _resname, _topo in params.ligandTopologyFiles.items():
+                    if not isinstance(_topo, dict) or "mol2" not in _topo or "frcmod" not in _topo:
+                        raise utilities.ImproperParameterValueException(
+                            "Each entry in ligandTopologyFiles must have 'mol2' and 'frcmod' keys (error for ligand '%s')" % _resname)
+            if params.ligandCharge is not None and params.ligandName is None:
+                raise utilities.ImproperParameterValueException("Both the ligand names and charges are necessary")
+            if params.ligandName is not None:
+                ligands_without_topology = [n for n in params.ligandName
+                                            if params.ligandTopologyFiles is None or n not in params.ligandTopologyFiles]
+                if ligands_without_topology and params.ligandCharge is None:
+                    raise utilities.ImproperParameterValueException(
+                        "ligandCharge is required for ligands without topology files: %s" % ", ".join(ligands_without_topology))
+                if params.ligandCharge is not None and len(params.ligandName) != len(params.ligandCharge):
                     raise utilities.ImproperParameterValueException("The same amount of ligand names and charges should be specified")
             params.cofactors = paramsBlock.get(blockNames.SimulationParams.cofactors)
             params.constraints = paramsBlock.get(blockNames.SimulationParams.constraints)
